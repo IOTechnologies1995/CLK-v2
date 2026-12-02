@@ -1,0 +1,6 @@
+{
+  "name": "CLK",
+  "description": "Futuristic cyber clock, world clock, alarm clock, and countdown timer with custom synthesized sounds, animated alerts, and an always-on landscape desk clock.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
