@@ -1,4 +1,4 @@
-name: Build CLK APK
+name: Build CLK-v2 APK
 on:
   push:
     branches: ["main"]
@@ -38,7 +38,7 @@ jobs:
           if [ -n "$APK_KEYSTORE_BASE64" ]; then
             printf '%s' "$APK_KEYSTORE_BASE64" | base64 --decode > debug.keystore
           else
-            echo "::warning::Temporary test signing; future builds may require reinstalling CLK"
+            echo "::warning::Temporary test signing; future builds may require reinstalling CLK-v2"
             keytool -genkeypair -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
           keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null
@@ -57,14 +57,14 @@ jobs:
       - name: Compile APK
         run: gradle :app:assembleDebug --no-daemon --no-configuration-cache -Djava.awt.headless=true -Pksp.useKSP2=true
       - name: Prepare download
-        run: cp app/build/outputs/apk/debug/app-debug.apk CLK.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk CLK-v2.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: CLK-APK
-          path: CLK.apk
+          name: CLK-v2-APK
+          path: CLK-v2.apk
       - name: Publish experimental release
         if: github.ref_name == 'main' && github.ref_type == 'branch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "alpha-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" CLK.apk --target "$GITHUB_SHA" --title "CLK Alpha ${GITHUB_RUN_NUMBER}" --prerelease --notes "Experimental test APK. Signing may differ between builds unless persistent signing is configured."
+          gh release create "alpha-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" CLK-v2.apk --target "$GITHUB_SHA" --title "CLK-v2 Alpha ${GITHUB_RUN_NUMBER}" --prerelease --notes "Experimental test APK. Signing may differ between builds unless persistent signing is configured."
