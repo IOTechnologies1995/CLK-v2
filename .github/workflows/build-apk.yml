@@ -68,3 +68,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "alpha-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" CLK-v2.apk --target "$GITHUB_SHA" --title "CLK-v2 Alpha ${GITHUB_RUN_NUMBER}" --prerelease --notes "Experimental test APK. Signing may differ between builds unless persistent signing is configured."
+      - name: Notify AXIS Registry
+        if: github.ref_name == 'main' && github.ref_type == 'branch'
+        env:
+          GH_TOKEN: ${{ secrets.AXIS_REGISTRY_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::AXIS registry token not configured; scheduled refresh remains available"
+            exit 0
+          fi
+          if ! gh api --method POST repos/IOTechnologies1995/AXIS-Registry/dispatches -f event_type=apk-published -f "client_payload[repository]=$GITHUB_REPOSITORY"; then
+            echo "::warning::AXIS notification failed; scheduled refresh remains available"
+          fi
