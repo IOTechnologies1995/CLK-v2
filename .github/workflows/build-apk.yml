@@ -1,6 +1,8 @@
 name: Build CLK-v2 APK
 on:
   push:
+    branches: ["main", "fix/clk-alarm-reliability"]
+  pull_request:
     branches: ["main"]
   workflow_dispatch:
 permissions:

@@ -1,6 +1,9 @@
 package com.example.viewmodel
 
 import android.app.Application
+import android.content.Intent
+import com.example.alarm.AlarmPlaybackService
+import kotlinx.coroutines.flow.first
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -66,11 +69,15 @@ class ClkViewModel(application: Application) : AndroidViewModel(application) {
 
     private var timerEndElapsedRealtime: Long = 0L
     private var timerJob: Job? = null
-    private val firedMinuteKeys = mutableSetOf<String>()
 
     init {
         observeRepository()
         startClockTicker()
+        viewModelScope.launch {
+            AlarmPlaybackService.activeId.collect { id ->
+                if (id != null) onExternalAlarmTriggered(id)
+            }
+        }
     }
 
     private fun observeRepository() {
@@ -121,56 +128,7 @@ class ClkViewModel(application: Application) : AndroidViewModel(application) {
             while (isActive) {
                 val now = System.currentTimeMillis()
                 _uiState.update { it.copy(nowMillis = now) }
-                checkScheduledAlarmsAndSnoozes(now)
                 delay(100L)
-            }
-        }
-    }
-
-    private fun checkScheduledAlarmsAndSnoozes(nowMillis: Long) {
-        val state = _uiState.value
-        if (state.activeAlert != null) return
-
-        // Check snoozed alarms first
-        val dueSnoozeEntry = state.snoozedTriggerMap.entries.firstOrNull { (_, triggerAt) ->
-            nowMillis >= triggerAt
-        }
-        if (dueSnoozeEntry != null) {
-            val alarm = state.alarms.firstOrNull { it.id == dueSnoozeEntry.key }
-            _uiState.update {
-                it.copy(snoozedTriggerMap = it.snoozedTriggerMap - dueSnoozeEntry.key)
-            }
-            if (alarm != null) {
-                triggerAlarmAlert(alarm)
-                return
-            }
-        }
-
-        // Check regular enabled alarms matching exact minute (seconds 0..2)
-        val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
-        val currentHour = cal.get(Calendar.HOUR_OF_DAY)
-        val currentMinute = cal.get(Calendar.MINUTE)
-        val currentSecond = cal.get(Calendar.SECOND)
-        val currentDow = cal.get(Calendar.DAY_OF_WEEK)
-        val dayKey = "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.DAY_OF_YEAR)}"
-
-        if (currentSecond <= 2) {
-            val matching = state.alarms.firstOrNull { alarm ->
-                alarm.enabled &&
-                    alarm.hour == currentHour &&
-                    alarm.minute == currentMinute &&
-                    (alarm.repeatDays.isEmpty() || currentDow in alarm.repeatDays)
-            }
-            if (matching != null) {
-                val fireKey = "${matching.id}_${dayKey}_${currentHour}_${currentMinute}"
-                if (firedMinuteKeys.add(fireKey)) {
-                    if (matching.repeatDays.isEmpty()) {
-                        toggleAlarm(matching.id, false)
-                    } else {
-                        AlarmScheduler.scheduleAlarm(getApplication(), matching)
-                    }
-                    triggerAlarmAlert(matching)
-                }
             }
         }
     }
@@ -262,14 +220,13 @@ class ClkViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onExternalAlarmTriggered(alarmId: String) {
-        val alarm = _uiState.value.alarms.firstOrNull { it.id == alarmId } ?: AlarmItem(
-            id = alarmId,
-            hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
-            minute = Calendar.getInstance().get(Calendar.MINUTE),
-            label = "CYBER ALARM",
-            enabled = false,
-        )
-        triggerAlarmAlert(alarm)
+        viewModelScope.launch {
+            val alarm = repository.alarmsFlow.first().firstOrNull { it.id == alarmId } ?: return@launch
+            if (AlarmPlaybackService.activeId.value != alarmId) return@launch
+            soundEngine.stop()
+            val formatted = formatAlarmTime(alarm.hour, alarm.minute, _uiState.value.use24Hour)
+            _uiState.update { it.copy(previewingSound = null, activeAlert = ActiveAlert.AlarmAlert(alarm = alarm, formattedTime = formatted), snoozedTriggerMap = it.snoozedTriggerMap - alarmId) }
+        }
     }
 
     fun testAlarmAlert(alarm: AlarmItem) {
@@ -465,6 +422,7 @@ class ClkViewModel(application: Application) : AndroidViewModel(application) {
     // --- Active Alert Controls ---
 
     fun dismissActiveAlert() {
+        if (_uiState.value.activeAlert is ActiveAlert.AlarmAlert) getApplication<Application>().stopService(Intent(getApplication<Application>(), AlarmPlaybackService::class.java))
         soundEngine.stop()
         val wasTimer = _uiState.value.activeAlert is ActiveAlert.TimerAlert
         _uiState.update { state ->
@@ -485,6 +443,7 @@ class ClkViewModel(application: Application) : AndroidViewModel(application) {
 
     fun snoozeActiveAlarm() {
         val alert = _uiState.value.activeAlert as? ActiveAlert.AlarmAlert ?: return
+        getApplication<Application>().stopService(Intent(getApplication<Application>(), AlarmPlaybackService::class.java))
         soundEngine.stop()
         val snoozeMins = alert.alarm.snoozeMinutes.coerceIn(1, 30)
         val nextAt = System.currentTimeMillis() + snoozeMins * 60_000L
@@ -514,6 +473,7 @@ class ClkViewModel(application: Application) : AndroidViewModel(application) {
     // --- Audio Preview ---
 
     fun previewSound(sound: CyberSound) {
+        if (_uiState.value.activeAlert != null) return
         if (_uiState.value.previewingSound == sound) {
             stopSoundPreview()
             return

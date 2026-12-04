@@ -74,6 +74,23 @@ class MainActivity : ComponentActivity() {
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             ClkTheme(appTheme = uiState.appTheme) {
+                LaunchedEffect(uiState.activeAlert) {
+                    if (uiState.activeAlert is com.example.model.ActiveAlert.AlarmAlert) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                            setShowWhenLocked(true)
+                            setTurnScreenOn(true)
+                        } else {
+                            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+                        }
+                    } else {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                            setShowWhenLocked(false)
+                            setTurnScreenOn(false)
+                        } else {
+                            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+                        }
+                    }
+                }
                 ClkAppRoot(viewModel = viewModel)
             }
         }
@@ -88,6 +105,12 @@ class MainActivity : ComponentActivity() {
     private fun handleAlarmIntent(intent: Intent?) {
         val alarmId = intent?.getStringExtra(AlarmScheduler.EXTRA_ALARM_ID)
         if (!alarmId.isNullOrBlank()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                setShowWhenLocked(true)
+                setTurnScreenOn(true)
+            } else {
+                window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+            }
             viewModel.onExternalAlarmTriggered(alarmId)
             intent.removeExtra(AlarmScheduler.EXTRA_ALARM_ID)
         }

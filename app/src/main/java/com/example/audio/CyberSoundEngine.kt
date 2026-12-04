@@ -12,6 +12,7 @@ import com.example.model.CyberSound
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -53,39 +54,40 @@ class CyberSoundEngine(private val context: Context) {
         stopVibration()
     }
 
-    private fun playBufferOnce(pcm: ShortArray, isAlarm: Boolean) {
+    private suspend fun playBufferOnce(pcm: ShortArray, isAlarm: Boolean) {
         val track = createAudioTrack(pcm.size, isAlarm = isAlarm) ?: return
         try {
             track.play()
             var offset = 0
             val chunkSize = 2048
-            while (offset < pcm.size && playbackJob?.isActive == true) {
+            while (offset < pcm.size && currentCoroutineContext().isActive) {
                 val count = minOf(chunkSize, pcm.size - offset)
                 val written = track.write(pcm, offset, count)
-                if (written <= 0) break
+                if (written <= 0) return
                 offset += written
             }
         } catch (_: Throwable) {
             // Audio device unavailable in headless or test environment
         } finally {
             runCatching {
-                track.stop()
+                track.pause()
+                track.flush()
                 track.release()
             }
         }
     }
 
-    private fun playBufferLooping(pcm: ShortArray) {
+    private suspend fun playBufferLooping(pcm: ShortArray) {
         val track = createAudioTrack(pcm.size, isAlarm = true) ?: return
         try {
             track.play()
             val chunkSize = 2048
-            while (playbackJob?.isActive == true) {
+            while (currentCoroutineContext().isActive) {
                 var offset = 0
-                while (offset < pcm.size && playbackJob?.isActive == true) {
+                while (offset < pcm.size && currentCoroutineContext().isActive) {
                     val count = minOf(chunkSize, pcm.size - offset)
                     val written = track.write(pcm, offset, count)
-                    if (written <= 0) break
+                    if (written <= 0) return
                     offset += written
                 }
             }
@@ -93,7 +95,8 @@ class CyberSoundEngine(private val context: Context) {
             // Audio device unavailable in headless or test environment
         } finally {
             runCatching {
-                track.stop()
+                track.pause()
+                track.flush()
                 track.release()
             }
         }

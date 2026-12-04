@@ -81,7 +81,6 @@ object AlarmScheduler {
                     alarm.requestCode,
                     Intent(context, MainActivity::class.java).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                        putExtra(EXTRA_ALARM_ID, alarm.id)
                     },
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
@@ -96,7 +95,7 @@ object AlarmScheduler {
     fun scheduleSnooze(context: Context, alarm: AlarmItem, snoozeMinutes: Int) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val triggerAt = System.currentTimeMillis() + snoozeMinutes * 60_000L
-        val pendingIntent = createReceiverPendingIntent(context, alarm)
+        val pendingIntent = createReceiverPendingIntent(context, alarm, true)
         runCatching {
             val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 alarmManager.canScheduleExactAlarms()
@@ -116,15 +115,18 @@ object AlarmScheduler {
         val pendingIntent = createReceiverPendingIntent(context, alarm)
         runCatching {
             alarmManager.cancel(pendingIntent)
+            alarmManager.cancel(createReceiverPendingIntent(context, alarm, false))
         }
     }
 
-    private fun createReceiverPendingIntent(context: Context, alarm: AlarmItem): PendingIntent {
+    private fun createReceiverPendingIntent(context: Context, alarm: AlarmItem, snooze: Boolean = false): PendingIntent {
         val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = if (snooze) "CLK_SNOOZE" else "CLK_ALARM"
             putExtra(EXTRA_ALARM_ID, alarm.id)
             putExtra(EXTRA_ALARM_LABEL, alarm.label)
             putExtra(EXTRA_ALARM_SOUND, alarm.sound.name)
             putExtra(EXTRA_ALARM_EFFECT, alarm.effect.name)
+            putExtra("alarm_vibrate", alarm.vibrate)
         }
         return PendingIntent.getBroadcast(
             context,
