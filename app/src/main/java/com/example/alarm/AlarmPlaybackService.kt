@@ -23,7 +23,8 @@ class AlarmPlaybackService : Service() {
     }
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val id = intent?.getStringExtra(AlarmScheduler.EXTRA_ALARM_ID)
+        if (intent == null) { stopSelf(); return START_NOT_STICKY }
+        val id = intent.getStringExtra(AlarmScheduler.EXTRA_ALARM_ID)
         if (id == null) { stopSelf(); return START_NOT_STICKY }
         val label = intent.getStringExtra(AlarmScheduler.EXTRA_ALARM_LABEL).orEmpty().ifBlank { "CYBER ALARM" }
         val sound = CyberSound.entries.firstOrNull { it.name == intent.getStringExtra(AlarmScheduler.EXTRA_ALARM_SOUND) } ?: CyberSound.QUANTUM_CHIME
