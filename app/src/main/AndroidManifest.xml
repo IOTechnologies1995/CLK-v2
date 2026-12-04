@@ -32,6 +32,7 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".alarm.RingingAlarmActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true" />
         <service android:name=".alarm.AlarmPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <receiver
             android:name=".alarm.AlarmReceiver"
