@@ -124,6 +124,7 @@ object AlarmScheduler {
             putExtra(EXTRA_ALARM_LABEL, alarm.label)
             putExtra(EXTRA_ALARM_SOUND, alarm.sound.name)
             putExtra(EXTRA_ALARM_EFFECT, alarm.effect.name)
+            putExtra("alarm_vibrate", alarm.vibrate)
         }
         return PendingIntent.getBroadcast(
             context,
