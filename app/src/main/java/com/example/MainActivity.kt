@@ -75,7 +75,14 @@ class MainActivity : ComponentActivity() {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             ClkTheme(appTheme = uiState.appTheme) {
                 LaunchedEffect(uiState.activeAlert) {
-                    if (uiState.activeAlert == null) {
+                    if (uiState.activeAlert is com.example.model.ActiveAlert.AlarmAlert) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                            setShowWhenLocked(true)
+                            setTurnScreenOn(true)
+                        } else {
+                            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+                        }
+                    } else {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
                             setShowWhenLocked(false)
                             setTurnScreenOn(false)
