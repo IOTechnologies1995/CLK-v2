@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.clk.x7k9qm"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.coerceAtLeast(2) ?: 2
+    versionName = "1.0-alpha.${versionCode}"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
