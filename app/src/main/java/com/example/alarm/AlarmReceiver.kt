@@ -42,6 +42,9 @@ class AlarmReceiver : BroadcastReceiver() {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
             .setContentIntent(contentPendingIntent)
+            .setFullScreenIntent(contentPendingIntent, true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOnlyAlertOnce(true)
             .build()
 
         runCatching {
@@ -57,13 +60,14 @@ class AlarmReceiver : BroadcastReceiver() {
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
                 description = "High-priority alerts for CLK alarms and timers"
-                enableVibration(true)
+                enableVibration(false)
+                setSound(null, null)
             }
             manager.createNotificationChannel(channel)
         }
     }
 
     companion object {
-        const val CHANNEL_ID = "clk_cyber_alarms_channel"
+        const val CHANNEL_ID = "clk_alarm_fullscreen_v2"
     }
 }
